@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎴 가위바위보 리액션 v2</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+      color: white;
+      padding: 20px;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(255,255,255,0.3);
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 캐릭터 선택 화면 */
+    .character-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin: 20px 0;
+      width: 100%;
+    }
+
+    .character-card {
+      background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+      border: 3px solid #4b5563;
+      border-radius: 15px;
+      padding: 15px 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .character-card:hover {
+      border-color: #9ca3af;
+      transform: translateY(-3px);
+    }
+
+    .character-card.selected {
+      border-color: #fbbf24;
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+    }
+
+    .character-emoji {
+      font-size: 2.5rem;
+      margin-bottom: 8px;
+    }
+
+    .character-name {
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #fbbf24;
+    }
+
+    .character-stats {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      line-height: 1.4;
+    }
+
+    .character-stats .buff {
+      color: #4ade80;
+    }
+
+    .character-stats .debuff {
+      color: #f87171;
+    }
+
+    /* 시작 화면 */
+    .rules {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .rule-badge {
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: bold;
+    }
+
+    .rule-win { background: #22c55e; }
+    .rule-lose { background: #ef4444; }
+    .rule-draw { background: #a855f7; }
+    .rule-bonus { background: #eab308; }
+
+    .info-text {
+      font-size: 1rem;
+      margin-bottom: 8px;
+      opacity: 0.8;
+    }
+
+    .start-btn, .restart-btn, .select-btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      padding: 15px 50px;
+      border-radius: 30px;
+      color: white;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+      transition: transform 0.2s;
+      margin-top: 15px;
+    }
+
+    .start-btn:hover, .restart-btn:hover, .select-btn:hover {
+      transform: scale(1.05);
+    }
+
+    .start-btn:disabled, .select-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* 선택된 캐릭터 표시 */
+    .selected-character-display {
+      background: rgba(251, 191, 36, 0.1);
+      border: 2px solid #fbbf24;
+      border-radius: 15px;
+      padding: 15px 25px;
+      margin: 15px 0;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .selected-character-display .emoji {
+      font-size: 2rem;
+    }
+
+    .selected-character-display .info {
+      text-align: left;
+    }
+
+    .selected-character-display .name {
+      font-weight: bold;
+      color: #fbbf24;
+    }
+
+    .selected-character-display .desc {
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+
+    /* 게임 화면 */
+    .game-header {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+
+    .current-character {
+      font-size: 2rem;
+    }
+
+    .stats {
+      display: flex;
+      gap: 20px;
+      font-size: 1rem;
+    }
+
+    .timer-bar {
+      width: 100%;
+      max-width: 500px;
+      height: 20px;
+      background: #333;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 25px;
+    }
+
+    .timer-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.1s linear;
+    }
+
+    .timer-fill.warning {
+      background: linear-gradient(90deg, #eab308, #facc15);
+    }
+
+    .timer-fill.danger {
+      background: linear-gradient(90deg, #ef4444, #f87171);
+    }
+
+    /* 카드 덱 */
+    .deck {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 25px;
+      perspective: 1000px;
+      min-height: 160px;
+      align-items: center;
+    }
+
+    .card {
+      border-radius: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .card.front {
+      width: 110px;
+      height: 145px;
+      font-size: 3rem;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      border: 4px solid white;
+    }
+
+    .card.back {
+      width: 70px;
+      height: 95px;
+      font-size: 1.8rem;
+      opacity: 0.7;
+      transform: scale(0.85);
+    }
+
+    .card-label {
+      font-size: 0.8rem;
+      margin-top: 8px;
+      font-weight: bold;
+    }
+
+    .bomb-timer {
+      position: absolute;
+      bottom: 8px;
+      width: 80%;
+      height: 6px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .bomb-timer-fill {
+      height: 100%;
+      background: white;
+      transition: width 0.1s linear;
+    }
+
+    /* 피드백 */
+    .feedback {
+      font-size: 1.8rem;
+      font-weight: bold;
+      margin-bottom: 15px;
+      min-height: 45px;
+      animation: pulse 0.3s ease;
+    }
+
+    .feedback.success { color: #4ade80; }
+    .feedback.fail { color: #f87171; }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      75% { transform: translateX(10px); }
+    }
+
+    .shake {
+      animation: shake 0.3s ease;
+    }
+
+    /* 입력 버튼 */
+    .controls {
+      display: flex;
+      gap: 12px;
+    }
+
+    .control-btn {
+      width: 80px;
+      height: 80px;
+      font-size: 2.2rem;
+      background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+      border: 3px solid #4b5563;
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease;
+      color: white;
+    }
+
+    .control-btn:hover {
+      border-color: #9ca3af;
+    }
+
+    .control-btn:active {
+      transform: scale(0.95);
+    }
+
+    .control-btn .key {
+      font-size: 0.7rem;
+      opacity: 0.6;
+    }
+
+    /* 게임오버 화면 */
+    .final-stats {
+      font-size: 1.2rem;
+      margin-bottom: 25px;
+      line-height: 2;
+    }
+
+    .final-stats strong {
+      color: #fbbf24;
+    }
+
+    .back-btn {
+      background: transparent;
+      border: 2px solid #4b5563;
+      padding: 10px 30px;
+      border-radius: 20px;
+      color: #9ca3af;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover {
+      border-color: #9ca3af;
+      color: white;
+    }
+
+    /* 특성 효과 표시 */
+    .active-effects {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .effect-badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.1);
+    }
+
+    .effect-badge.buff {
+      background: rgba(74, 222, 128, 0.2);
+      color: #4ade80;
+    }
+
+    .effect-badge.debuff {
+      background: rgba(248, 113, 113, 0.2);
+      color: #f87171;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎴 가위바위보 리액션</h1>
+
+  <!-- 캐릭터 선택 화면 -->
+  <div id="select-screen" class="screen active">
+    <p class="info-text">캐릭터를 선택하세요!</p>
+    
+    <div class="character-grid" id="character-grid"></div>
+
+    <div id="selected-display" class="selected-character-display" style="display: none;">
+      <span class="emoji" id="display-emoji"></span>
+      <div class="info">
+        <div class="name" id="display-name"></div>
+        <div class="desc" id="display-desc"></div>
+      </div>
+    </div>
+
+    <button class="select-btn" id="select-btn" onclick="goToReady()" disabled>캐릭터 선택</button>
+  </div>
+
+  <!-- 준비 화면 -->
+  <div id="ready-screen" class="screen">
+    <p class="info-text">배경색에 맞춰 가위바위보를 선택하세요!</p>
+    <div class="rules">
+      <div class="rule-badge rule-win">🟢 이겨라!</div>
+      <div class="rule-badge rule-lose">🔴 져라!</div>
+      <div class="rule-badge rule-draw">🟣 비겨라!</div>
+      <div class="rule-badge rule-bonus">🟡 보너스!</div>
+    </div>
+    <p class="info-text">💣 폭탄이 나오면 누르지 마세요!</p>
+    <p class="info-text" style="opacity: 0.6;">조작: A(✊) S(✌️) D(✋) 또는 1, 2, 3</p>
+    
+    <div id="ready-character" class="selected-character-display">
+      <span class="emoji" id="ready-emoji"></span>
+      <div class="info">
+        <div class="name" id="ready-name"></div>
+        <div class="desc" id="ready-desc"></div>
+      </div>
+    </div>
+
+    <button class="start-btn" onclick="startGame()">스페이스바로 시작</button>
+    <button class="back-btn" onclick="goToSelect()">← 캐릭터 다시 선택</button>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="game-screen" class="screen">
+    <div class="game-header">
+      <span class="current-character" id="game-character"></span>
+      <div class="stats">
+        <div>점수: <span id="score">0</span></div>
+        <div>콤보: <span id="combo">0</span>x</div>
+        <div id="health">❤️ ♥♥♥</div>
+      </div>
+    </div>
+
+    <div class="active-effects" id="active-effects"></div>
+
+    <div class="timer-bar">
+      <div id="timer-fill" class="timer-fill" style="width: 100%"></div>
+    </div>
+
+    <div id="deck" class="deck"></div>
+
+    <div id="feedback" class="feedback"></div>
+
+    <div class="controls">
+      <button class="control-btn" onclick="handleInput('rock')">
+        <span>✊</span>
+        <span class="key">A</span>
+      </button>
+      <button class="control-btn" onclick="handleInput('scissors')">
+        <span>✌️</span>
+        <span class="key">S</span>
+      </button>
+      <button class="control-btn" onclick="handleInput('paper')">
+        <span>✋</span>
+        <span class="key">D</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 게임오버 화면 -->
+  <div id="gameover-screen" class="screen">
+    <h2 style="font-size: 2.2rem; margin-bottom: 15px;">게임 오버!</h2>
+    <div id="gameover-character" style="font-size: 3rem; margin-bottom: 10px;"></div>
+    <div class="final-stats">
+      <div>최종 점수: <strong id="final-score">0</strong></div>
+      <div>정확도: <strong id="final-accuracy">0%</strong></div>
+      <div>처리한 카드: <strong id="final-cards">0</strong></div>
+      <div>최고 콤보: <strong id="final-combo">0</strong></div>
+    </div>
+    <button class="restart-btn" onclick="startGame()">다시 하기 (스페이스바)</button>
+    <button class="back-btn" onclick="goToSelect()">← 캐릭터 다시 선택</button>
+  </div>
+
+  <script>
+    // 캐릭터 정의
+    const CHARACTERS = [
+      {
+        id: 'cat',
+        emoji: '🐱',
+        name: '기본냥',
+        desc: '밸런스형',
+        effects: [],
+        stats: { health: 3, timeRecovery: 1, bombTime: 1.5, comboBonus: 1, scoreMultiplier: 1, goldChance: 0.1 }
+      },
+      {
+        id: 'dog',
+        emoji: '🐶',
+        name: '스피드독',
+        desc: '시간회복 +30%, 체력 -1',
+        effects: [
+          { type: 'buff', text: '시간회복 +30%' },
+          { type: 'debuff', text: '체력 -1' }
+        ],
+        stats: { health: 2, timeRecovery: 1.3, bombTime: 1.5, comboBonus: 1, scoreMultiplier: 1, goldChance: 0.1 }
+      },
+      {
+        id: 'bear',
+        emoji: '🐻',
+        name: '탱커곰',
+        desc: '체력 +2, 시간회복 -30%',
+        effects: [
+          { type: 'buff', text: '체력 +2' },
+          { type: 'debuff', text: '시간회복 -30%' }
+        ],
+        stats: { health: 5, timeRecovery: 0.7, bombTime: 1.5, comboBonus: 1, scoreMultiplier: 1, goldChance: 0.1 }
+      },
+      {
+        id: 'fox',
+        emoji: '🦊',
+        name: '트릭여우',
+        desc: '폭탄 보상 2배, 대기시간 -0.5초',
+        effects: [
+          { type: 'buff', text: '폭탄 보상 2배' },
+          { type: 'debuff', text: '폭탄 대기 -0.5초' }
+        ],
+        stats: { health: 3, timeRecovery: 1, bombTime: 1.0, comboBonus: 1, scoreMultiplier: 1, goldChance: 0.1, bombBonus: 2 }
+      },
+      {
+        id: 'rabbit',
+        emoji: '🐰',
+        name: '럭키토끼',
+        desc: '금색카드 +15%, 점수 -20%',
+        effects: [
+          { type: 'buff', text: '금색카드 +15%' },
+          { type: 'debuff', text: '점수 -20%' }
+        ],
+        stats: { health: 3, timeRecovery: 1, bombTime: 1.5, comboBonus: 1, scoreMultiplier: 0.8, goldChance: 0.25 }
+      },
+      {
+        id: 'frog',
+        emoji: '🐸',
+        name: '콤보개구리',
+        desc: '콤보 보너스 2배, 끊기면 데미지',
+        effects: [
+          { type: 'buff', text: '콤보 보너스 2배' },
+          { type: 'debuff', text: '콤보 끊기면 데미지' }
+        ],
+        stats: { health: 3, timeRecovery: 1, bombTime: 1.5, comboBonus: 2, scoreMultiplier: 1, goldChance: 0.1, comboBreakDamage: true }
+      }
+    ];
+
+    // 게임 상수
+    const CARD_TYPES = { ROCK: 'rock', PAPER: 'paper', SCISSORS: 'scissors', BOMB: 'bomb' };
+    const RULES = { WIN: 'win', LOSE: 'lose', DRAW: 'draw', BONUS: 'bonus' };
+    const RULE_COLORS = { win: '#22c55e', lose: '#ef4444', draw: '#a855f7', bonus: '#eab308' };
+    const RULE_LABELS = { win: '이겨라!', lose: '져라!', draw: '비겨라!', bonus: '보너스!' };
+    const CARD_ICONS = { rock: '✊', paper: '✋', scissors: '✌️', bomb: '💣' };
+
+    // 게임 상태
+    let selectedCharacter = null;
+    let gameState = 'select';
+    let deck = [];
+    let time = 10;
+    let maxTime = 10;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let health = 3;
+    let maxHealth = 3;
+    let totalCards = 0;
+    let correctCards = 0;
+    let gameLoop = null;
+    let bombTimer = null;
+    let bombInterval = null;
+
+    // 캐릭터 그리드 렌더링
+    function renderCharacterGrid() {
+      const grid = document.getElementById('character-grid');
+      grid.innerHTML = '';
+
+      CHARACTERS.forEach(char => {
+        const card = document.createElement('div');
+        card.className = 'character-card';
+        card.onclick = () => selectCharacter(char.id);
+        
+        let statsHtml = '';
+        char.effects.forEach(eff => {
+          statsHtml += `<div class="${eff.type}">${eff.text}</div>`;
+        });
+        if (!statsHtml) statsHtml = '<div>기본 스탯</div>';
+
+        card.innerHTML = `
+          <div class="character-emoji">${char.emoji}</div>
+          <div class="character-name">${char.name}</div>
+          <div class="character-stats">${statsHtml}</div>
+        `;
+        card.id = `char-${char.id}`;
+        grid.appendChild(card);
+      });
+    }
+
+    // 캐릭터 선택
+    function selectCharacter(charId) {
+      selectedCharacter = CHARACTERS.find(c => c.id === charId);
+      
+      // UI 업데이트
+      document.querySelectorAll('.character-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById(`char-${charId}`).classList.add('selected');
+
+      // 선택 표시
+      const display = document.getElementById('selected-display');
+      display.style.display = 'flex';
+      document.getElementById('display-emoji').textContent = selectedCharacter.emoji;
+      document.getElementById('display-name').textContent = selectedCharacter.name;
+      document.getElementById('display-desc').textContent = selectedCharacter.desc;
+
+      // 버튼 활성화
+      document.getElementById('select-btn').disabled = false;
+    }
+
+    // 화면 전환
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+      gameState = screenId.replace('-screen', '');
+    }
+
+    function goToSelect() {
+      showScreen('select-screen');
+    }
+
+    function goToReady() {
+      if (!selectedCharacter) return;
+      
+      document.getElementById('ready-emoji').textContent = selectedCharacter.emoji;
+      document.getElementById('ready-name').textContent = selectedCharacter.name;
+      document.getElementById('ready-desc').textContent = selectedCharacter.desc;
+      
+      showScreen('ready-screen');
+    }
+
+    // 승패 판정
+    function getWinner(player, enemy) {
+      if (player === enemy) return 'draw';
+      if (
+        (player === 'rock' && enemy === 'scissors') ||
+        (player === 'paper' && enemy === 'rock') ||
+        (player === 'scissors' && enemy === 'paper')
+      ) return 'win';
+      return 'lose';
+    }
+
+    // 카드 생성
+    function generateCard(bombChance = 0.15) {
+      const isBomb = Math.random() < bombChance;
+      const rules = ['win', 'lose', 'draw'];
+      const goldChance = selectedCharacter?.stats.goldChance || 0.1;
+      const rule = Math.random() < goldChance ? 'bonus' : rules[Math.floor(Math.random() * 3)];
+      const types = ['rock', 'paper', 'scissors'];
+      const type = isBomb ? 'bomb' : types[Math.floor(Math.random() * 3)];
+      return { type, rule, id: Math.random() };
+    }
+
+    // 덱 생성
+    function generateDeck(count = 5) {
+      return Array.from({ length: count }, () => generateCard());
+    }
+
+    // 활성 효과 표시
+    function renderActiveEffects() {
+      const container = document.getElementById('active-effects');
+      container.innerHTML = '';
+      
+      if (!selectedCharacter || !selectedCharacter.effects.length) return;
+      
+      selectedCharacter.effects.forEach(eff => {
+        const badge = document.createElement('span');
+        badge.className = `effect-badge ${eff.type}`;
+        badge.textContent = eff.text;
+        container.appendChild(badge);
+      });
+    }
+
+    // 덱 렌더링
+    function renderDeck() {
+      const deckEl = document.getElementById('deck');
+      deckEl.innerHTML = '';
+
+      deck.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = `card ${index === 0 ? 'front' : 'back'}`;
+        cardEl.style.background = RULE_COLORS[card.rule];
+
+        if (index === 0) {
+          cardEl.innerHTML = `
+            <div>${CARD_ICONS[card.type]}</div>
+            <div class="card-label">${RULE_LABELS[card.rule]}</div>
+            ${card.type === 'bomb' ? '<div class="bomb-timer"><div class="bomb-timer-fill" id="bomb-timer-fill" style="width: 100%"></div></div>' : ''}
+          `;
+        } else {
+          cardEl.innerHTML = '<div>?</div>';
+        }
+
+        deckEl.appendChild(cardEl);
+      });
+    }
+
+    // UI 업데이트
+    function updateUI() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('combo').textContent = combo;
+      document.getElementById('health').textContent = '❤️ ' + '♥'.repeat(health) + '♡'.repeat(maxHealth - health);
+
+      const timerFill = document.getElementById('timer-fill');
+      timerFill.style.width = `${(time / maxTime) * 100}%`;
+      timerFill.className = 'timer-fill' + (time <= 5 ? ' danger' : time <= 10 ? ' warning' : '');
+    }
+
+    // 피드백 표시
+    function showFeedback(type, message) {
+      const feedbackEl = document.getElementById('feedback');
+      feedbackEl.textContent = message;
+      feedbackEl.className = `feedback ${type}`;
+      
+      if (type === 'fail') {
+        document.getElementById('game-screen').classList.add('shake');
+        setTimeout(() => document.getElementById('game-screen').classList.remove('shake'), 300);
+      }
+
+      setTimeout(() => {
+        feedbackEl.textContent = '';
+        feedbackEl.className = 'feedback';
+      }, 500);
+    }
+
+    // 다음 카드로
+    function nextCard() {
+      deck.shift();
+      deck.push(generateCard());
+      renderDeck();
+      
+      if (deck[0].type === 'bomb') {
+        startBombTimer();
+      }
+    }
+
+    // 폭탄 타이머
+    function startBombTimer() {
+      const bombTimeLimit = selectedCharacter?.stats.bombTime || 1.5;
+      bombTimer = bombTimeLimit;
+      if (bombInterval) clearInterval(bombInterval);
+      
+      bombInterval = setInterval(() => {
+        bombTimer -= 0.1;
+        const fill = document.getElementById('bomb-timer-fill');
+        if (fill) fill.style.width = `${(bombTimer / bombTimeLimit) * 100}%`;
+
+        if (bombTimer <= 0) {
+          clearInterval(bombInterval);
+          bombInterval = null;
+          handleBombSuccess();
+        }
+      }, 100);
+    }
+
+    // 폭탄 성공
+    function handleBombSuccess() {
+      const bombBonus = selectedCharacter?.stats.bombBonus || 1;
+      const scoreMultiplier = selectedCharacter?.stats.scoreMultiplier || 1;
+      
+      showFeedback('success', '💣 회피!');
+      time = Math.min(maxTime, time + 2 * bombBonus);
+      score += Math.round(50 * bombBonus * scoreMultiplier);
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      correctCards++;
+      totalCards++;
+      nextCard();
+    }
+
+    // 입력 처리
+    function handleInput(playerChoice) {
+      if (gameState !== 'game' || !deck.length) return;
+
+      const currentCard = deck[0];
+      totalCards++;
+
+      // 폭탄인데 입력함
+      if (currentCard.type === 'bomb') {
+        if (bombInterval) {
+          clearInterval(bombInterval);
+          bombInterval = null;
+        }
+        showFeedback('fail', '💥 폭발!');
+        health--;
+        time = Math.max(0, time - 3);
+        
+        // 콤보 끊김 체크
+        if (combo > 0 && selectedCharacter?.stats.comboBreakDamage) {
+          health--;
+          showFeedback('fail', '💥 폭발! + 콤보 끊김!');
+        }
+        combo = 0;
+
+        if (health <= 0) {
+          endGame();
+          return;
+        }
+
+        nextCard();
+        return;
+      }
+
+      // 일반 카드 판정
+      const result = getWinner(playerChoice, currentCard.type);
+      let isCorrect = false;
+
+      if (currentCard.rule === 'bonus') {
+        isCorrect = true;
+      } else if (currentCard.rule === 'win' && result === 'win') {
+        isCorrect = true;
+      } else if (currentCard.rule === 'lose' && result === 'lose') {
+        isCorrect = true;
+      } else if (currentCard.rule === 'draw' && result === 'draw') {
+        isCorrect = true;
+      }
+
+      if (isCorrect) {
+        const timeRecovery = selectedCharacter?.stats.timeRecovery || 1;
+        const comboBonus = selectedCharacter?.stats.comboBonus || 1;
+        const scoreMultiplier = selectedCharacter?.stats.scoreMultiplier || 1;
+        
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        const baseTimeBonus = Math.max(0.3, 1 - (totalCards * 0.01));
+        showFeedback('success', '정답!');
+        time = Math.min(maxTime, time + baseTimeBonus * timeRecovery);
+        score += Math.round((100 + (combo * 10 * comboBonus)) * scoreMultiplier);
+        correctCards++;
+      } else {
+        showFeedback('fail', '오답!');
+        
+        // 콤보 끊김 데미지 체크
+        if (combo > 0 && selectedCharacter?.stats.comboBreakDamage) {
+          health -= 2;
+          showFeedback('fail', '오답! + 콤보 끊김!');
+        } else {
+          health--;
+        }
+        
+        time = Math.max(0, time - 2);
+        combo = 0;
+
+        if (health <= 0) {
+          endGame();
+          return;
+        }
+      }
+
+      nextCard();
+    }
+
+    // 게임 시작
+    function startGame() {
+      if (!selectedCharacter) {
+        goToSelect();
+        return;
+      }
+
+      gameState = 'game';
+      deck = generateDeck(5);
+      time = 10;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      maxHealth = selectedCharacter.stats.health;
+      health = maxHealth;
+      totalCards = 0;
+      correctCards = 0;
+
+      document.getElementById('game-character').textContent = selectedCharacter.emoji;
+      
+      showScreen('game-screen');
+      renderActiveEffects();
+      renderDeck();
+      updateUI();
+
+      if (deck[0].type === 'bomb') {
+        startBombTimer();
+      }
+
+      if (gameLoop) clearInterval(gameLoop);
+      gameLoop = setInterval(() => {
+        time -= 0.1;
+        updateUI();
+
+        if (time <= 0) {
+          endGame();
+        }
+      }, 100);
+    }
+
+    // 로그 전송
+    async function sendLog() {
+      const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx4eKwMQVTSswzLCm4VisqJG5kArEuDBuF6Zxlh9i-3sYzT8XJEX26pQLmrQ1Fa4VmFNw/exec';
+      
+      try {
+        // 국가 정보 가져오기 (무료 API)
+        let country = 'Unknown';
+        try {
+          const geoRes = await fetch('https://ipapi.co/json/');
+          const geoData = await geoRes.json();
+          country = geoData.country_name || 'Unknown';
+        } catch (e) {}
+
+        const logData = {
+          character: `${selectedCharacter.emoji} ${selectedCharacter.name}`,
+          score: score,
+          maxCombo: maxCombo,
+          accuracy: totalCards > 0 ? Math.round((correctCards / totalCards) * 100) + '%' : '0%',
+          cardsPlayed: totalCards,
+          country: country
+        };
+
+        fetch(SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(logData)
+        });
+      } catch (e) {
+        console.log('Log failed:', e);
+      }
+    }
+
+    // 게임 종료
+    function endGame() {
+      gameState = 'gameover';
+      if (gameLoop) clearInterval(gameLoop);
+      if (bombInterval) clearInterval(bombInterval);
+
+      document.getElementById('gameover-character').textContent = selectedCharacter.emoji;
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-accuracy').textContent = totalCards > 0 ? Math.round((correctCards / totalCards) * 100) + '%' : '0%';
+      document.getElementById('final-cards').textContent = totalCards;
+      document.getElementById('final-combo').textContent = maxCombo;
+
+      // 로그 전송
+      sendLog();
+
+      showScreen('gameover-screen');
+    }
+
+    // 키보드 입력
+    document.addEventListener('keydown', (e) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (gameState === 'ready') {
+          startGame();
+        } else if (gameState === 'gameover') {
+          startGame();
+        }
+        return;
+      }
+
+      if (gameState !== 'game') return;
+
+      switch (e.key.toLowerCase()) {
+        case 'a':
+        case '1':
+          handleInput('rock');
+          break;
+        case 's':
+        case '2':
+          handleInput('scissors');
+          break;
+        case 'd':
+        case '3':
+          handleInput('paper');
+          break;
+      }
+    });
+
+    // 초기화
+    renderCharacterGrid();
+  </script>
+</body>
+</html>
